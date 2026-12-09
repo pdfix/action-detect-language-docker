@@ -253,7 +253,7 @@
             "desc": "Automatically detects the language from text and saves the detected language code to a TXT file [Local]",
             "version": "v0.0.0",
             "icon": "language_txt_txt",
-            "category": "Metadata",
+            "category": "Tags",
             "subtype": "detect_language_txt_to_txt",
             "local": true,
             "docker": {
