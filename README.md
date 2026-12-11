@@ -64,8 +64,8 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/detect-language:latest <command
 |---|---|---|---|
 | `tag_names` | `set-tag-language` | ECMAScript regex of tag names, or a template `tag_update` object (`.*`) | Tags to process |
 | `object_types` | `set-content-language` | ECMAScript regex of page object types, or a template `object_update` object (`.*`) | Page objects to process |
-| `max_words` | all | Whole number, at least 1 (`100`) | How many words are considered for language detection |
 | `overwrite` | PDF commands | `true` or `false` (`true` for `set-document-language`, else `false`) | Overwrite already existing language |
+| `max_words` | all | Whole number, at least 1 (`100`) | How many words are considered for language detection |
 | `default_language` | `set-tag-language`, `set-content-language` | Language code; empty uses the document language, else `en` (`en`) | Language applied when detection is not reliable (fewer than 3 words, numbers only) |
 
 Example for `set-tag-language` (`examples/params_tag.json` without the Desktop-only fields) — only `P` tags:
@@ -73,8 +73,8 @@ Example for `set-tag-language` (`examples/params_tag.json` without the Desktop-o
 ```json
 [
     {"name": "tag_names", "value": "^P$"},
-    {"name": "max_words", "value": "100"},
     {"name": "overwrite", "value": false},
+    {"name": "max_words", "value": "100"},
     {"name": "default_language", "value": "en"}
 ]
 ```
