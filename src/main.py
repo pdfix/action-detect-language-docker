@@ -14,11 +14,11 @@ from detect_language import DetectLanguage
 from exceptions import (
     EC_ARG_GENERAL,
     MESSAGE_ARG_GENERAL,
-    ArgumentException,
     ArgumentInputNotPdfException,
     ArgumentInputNotTxtException,
     ArgumentOutputExtensionException,
     ArgumentOutputFolderNotExistsException,
+    ArgumentParamsException,
     ExpectedException,
     InvalidRegexOrTemplateException,
 )
@@ -30,26 +30,6 @@ from set_document_language import SetDocumentLanguage
 from set_tag_language import SetTagLanguage
 
 logger: logging.Logger = get_logger("app_logger")
-
-
-def str2bool(value: Any) -> bool:
-    """
-    Helper function to convert argument to boolean.
-
-    Args:
-        value (Any): The value to convert to boolean.
-
-    Returns:
-        Parsed argument as boolean.
-    """
-    if isinstance(value, bool):
-        return value
-    if value.lower() in ("yes", "true", "t", "1"):
-        return True
-    elif value.lower() in ("no", "false", "f", "0"):
-        return False
-    else:
-        raise ArgumentException(f"{MESSAGE_ARG_GENERAL} Boolean value expected.")
 
 
 def set_arguments(
@@ -69,22 +49,10 @@ def set_arguments(
     """
     for name in names:
         match name:
-            case "default_language":
-                parser.add_argument(
-                    "--default-language",
-                    type=str,
-                    default="",
-                    help="Language applied when detection is not reliable (short text, numbers only). "
-                    "Defaults to the document language, or en if the document has none.",
-                )
             case "input":
                 parser.add_argument("--input", "-i", type=str, required=True, help="The input PDF or TXT file.")
             case "key":
                 parser.add_argument("--key", type=str, default="", nargs="?", help="PDFix license key.")
-            case "maxwords":
-                parser.add_argument(
-                    "--maxwords", type=int, default=100, help="How many words are considered for language detection."
-                )
             case "name":
                 parser.add_argument("--name", type=str, default="", nargs="?", help="PDFix license name.")
             case "output":
@@ -92,10 +60,6 @@ def set_arguments(
             case "password":
                 parser.add_argument(
                     "--password", type=str, default="", help="Password to open a password-protected PDF document."
-                )
-            case "overwrite":
-                parser.add_argument(
-                    "--overwrite", type=str2bool, default=False, help="Overwrite already existing language."
                 )
             case "params":
                 parser.add_argument(
@@ -129,6 +93,104 @@ def check_input_pdf(input_path: str) -> None:
     path: Path = Path(input_path)
     if path.suffix.lower() != ".pdf" or not path.is_file():
         raise ArgumentInputNotPdfException(input_path)
+
+
+def read_params(params_path: str) -> dict[str, Any]:
+    """
+    Read the params JSON file into a dictionary of param name and value.
+
+    Args:
+        params_path (str): Path to params JSON file.
+
+    Returns:
+        Param values by name.
+    """
+    params_parser = ParamsParser(params_path, [])
+    params_parser.parse()
+    return params_parser.params
+
+
+def check_max_words(params: dict[str, Any]) -> int:
+    """
+    How many words are considered for language detection, from params.
+
+    Args:
+        params (dict[str, Any]): Params from the params JSON file.
+
+    Returns:
+        Positive number of words.
+    """
+    try:
+        # PDFix Desktop writes the value as text ("100") or as number when the user changes it
+        max_words: int = int(params["max_words"])
+    except KeyError:
+        raise ArgumentParamsException("Missing parameter 'max_words'.")
+    except (TypeError, ValueError):
+        raise ArgumentParamsException(f"Parameter 'max_words' must be a whole number, not '{params['max_words']}'.")
+    if max_words < 1:
+        raise ArgumentParamsException("Parameter 'max_words' must be at least 1.")
+    return max_words
+
+
+def check_overwrite(params: dict[str, Any]) -> bool:
+    """
+    Whether an already existing language is overwritten, from params.
+
+    Args:
+        params (dict[str, Any]): Params from the params JSON file.
+
+    Returns:
+        True to overwrite existing language.
+    """
+    try:
+        value: Any = params["overwrite"]
+    except KeyError:
+        raise ArgumentParamsException("Missing parameter 'overwrite'.")
+    # PDFix Desktop writes JSON true/false; text is accepted for params written by hand
+    if isinstance(value, bool):
+        return value
+    if str(value).lower() in ("yes", "true", "t", "1"):
+        return True
+    if str(value).lower() in ("no", "false", "f", "0"):
+        return False
+    raise ArgumentParamsException(f"Parameter 'overwrite' must be true or false, not '{value}'.")
+
+
+def parse_default_language(params: dict[str, Any]) -> str:
+    """
+    Language applied when detection is not reliable, from params.
+
+    Args:
+        params (dict[str, Any]): Params from the params JSON file.
+
+    Returns:
+        Language code, or empty string to use the document language.
+    """
+    try:
+        default_language: str = str(params["default_language"])
+    except KeyError:
+        raise ArgumentParamsException("Missing parameter 'default_language'.")
+    return default_language
+
+
+def check_regex_or_template(params: dict[str, Any], name: str) -> Any:
+    """
+    Selection of tags or page objects from params: regex text or template object.
+
+    Args:
+        params (dict[str, Any]): Params from the params JSON file.
+        name (str): Param name, "tag_names" or "object_types".
+
+    Returns:
+        Regex (str) or template (dict).
+    """
+    try:
+        value: Any = params[name]
+    except KeyError:
+        raise ArgumentParamsException(f"Missing parameter '{name}'.")
+    if not isinstance(value, (str, dict)):
+        raise InvalidRegexOrTemplateException()
+    return value
 
 
 def run_config_subcommand(args) -> None:
@@ -214,7 +276,10 @@ def get_pdfix_config(path: Optional[str]) -> None:
 def run_set_document_language_subcommand(args) -> None:
     check_output_file(args.output, ".pdf")
     check_input_pdf(args.input)
-    set_document_language(args.input, args.output, args.name, args.key, args.maxwords, args.overwrite, args.password)
+    params: dict[str, Any] = read_params(args.params)
+    max_words: int = check_max_words(params)
+    overwrite: bool = check_overwrite(params)
+    set_document_language(args.input, args.output, args.name, args.key, max_words, overwrite, args.password)
 
 
 def set_document_language(
@@ -328,9 +393,11 @@ def set_document_language(
 def run_set_tag_language_subcommand(args) -> None:
     check_output_file(args.output, ".pdf")
     check_input_pdf(args.input)
-    params_parser = ParamsParser(args.params)
-    params_parser.parse()
-    tag_names: Any = params_parser.get("tag_names")
+    params: dict[str, Any] = read_params(args.params)
+    tag_names: Any = check_regex_or_template(params, "tag_names")
+    max_words: int = check_max_words(params)
+    overwrite: bool = check_overwrite(params)
+    default_language: str = parse_default_language(params)
     if isinstance(tag_names, str):
         regex_pattern: str = tag_names
         set_tag_language(
@@ -338,13 +405,13 @@ def run_set_tag_language_subcommand(args) -> None:
             args.output,
             args.name,
             args.key,
-            args.maxwords,
-            args.overwrite,
+            max_words,
+            overwrite,
             regex_pattern,
-            args.default_language,
+            default_language,
             args.password,
         )
-    elif isinstance(tag_names, dict):
+    else:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json") as template_file:
             with open(template_file.name, "w", encoding="utf-8") as template_file_write:
                 json.dump(tag_names, template_file_write)
@@ -354,14 +421,12 @@ def run_set_tag_language_subcommand(args) -> None:
                 args.output,
                 args.name,
                 args.key,
-                args.maxwords,
-                args.overwrite,
+                max_words,
+                overwrite,
                 template_path,
-                args.default_language,
+                default_language,
                 args.password,
             )
-    else:
-        raise InvalidRegexOrTemplateException()
 
 
 def set_tag_language(
@@ -482,9 +547,11 @@ def set_tag_language(
 def run_set_content_language_subcommand(args) -> None:
     check_output_file(args.output, ".pdf")
     check_input_pdf(args.input)
-    params_parser = ParamsParser(args.params)
-    params_parser.parse()
-    object_types: Any = params_parser.get("object_types")
+    params: dict[str, Any] = read_params(args.params)
+    object_types: Any = check_regex_or_template(params, "object_types")
+    max_words: int = check_max_words(params)
+    overwrite: bool = check_overwrite(params)
+    default_language: str = parse_default_language(params)
     if isinstance(object_types, str):
         regex_pattern: str = object_types
         set_content_language(
@@ -492,13 +559,13 @@ def run_set_content_language_subcommand(args) -> None:
             args.output,
             args.name,
             args.key,
-            args.maxwords,
-            args.overwrite,
+            max_words,
+            overwrite,
             regex_pattern,
-            args.default_language,
+            default_language,
             args.password,
         )
-    elif isinstance(object_types, dict):
+    else:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json") as template_file:
             with open(template_file.name, "w", encoding="utf-8") as template_file_write:
                 json.dump(object_types, template_file_write)
@@ -508,14 +575,12 @@ def run_set_content_language_subcommand(args) -> None:
                 args.output,
                 args.name,
                 args.key,
-                args.maxwords,
-                args.overwrite,
+                max_words,
+                overwrite,
                 template_path,
-                args.default_language,
+                default_language,
                 args.password,
             )
-    else:
-        raise InvalidRegexOrTemplateException()
 
 
 def set_content_language(
@@ -604,7 +669,9 @@ def run_detect_language_subcommand(args) -> None:
     input_path: Path = Path(args.input)
     if input_path.suffix.lower() != ".txt" or not input_path.is_file():
         raise ArgumentInputNotTxtException(args.input)
-    detect_language(args.input, args.output, args.maxwords)
+    params: dict[str, Any] = read_params(args.params)
+    max_words: int = check_max_words(params)
+    detect_language(args.input, args.output, max_words)
 
 
 def detect_language(input_path: str, output_path: str, maxwords: int) -> None:
@@ -643,12 +710,11 @@ def main() -> None:  # noqa: D103
     )
     set_arguments(
         set_document_language_subparser,
-        ["name", "key", "input", "output", "password", "maxwords", "overwrite"],
+        ["name", "key", "input", "output", "password", "params"],
         True,
         "The PDF document.",
     )
-    # Document language is replaced by default
-    set_document_language_subparser.set_defaults(func=run_set_document_language_subcommand, overwrite=True)
+    set_document_language_subparser.set_defaults(func=run_set_document_language_subcommand)
 
     # PDF set tag language subparser
     set_tag_language_subparser = subparsers.add_parser(
@@ -656,7 +722,7 @@ def main() -> None:  # noqa: D103
     )
     set_arguments(
         set_tag_language_subparser,
-        ["name", "key", "input", "output", "password", "maxwords", "overwrite", "default_language", "params"],
+        ["name", "key", "input", "output", "password", "params"],
         True,
         "The PDF document.",
     )
@@ -668,7 +734,7 @@ def main() -> None:  # noqa: D103
     )
     set_arguments(
         set_content_language_subparser,
-        ["name", "key", "input", "output", "password", "maxwords", "overwrite", "default_language", "params"],
+        ["name", "key", "input", "output", "password", "params"],
         True,
         "The PDF document.",
     )
@@ -680,7 +746,7 @@ def main() -> None:  # noqa: D103
     )
     set_arguments(
         detect_language_subparser,
-        ["input", "output", "maxwords"],
+        ["input", "output", "params"],
         True,
         "The text file.",
     )

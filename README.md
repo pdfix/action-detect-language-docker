@@ -37,46 +37,16 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/detect-language:latest <command
 
 ## Arguments
 
-### Common (PDF commands)
+### PDF commands (`set-document-language`, `set-tag-language`, `set-content-language`)
 
 | Option | Required | Type / expected value | Description |
 |---|:---:|---|---|
 | `--input`, `-i` | yes | Path to an existing `.pdf` file | Input PDF |
 | `--output`, `-o` | yes | Path for output `.pdf` file (folder must exist) | Output PDF |
+| `--params` | yes | Path to a `.json` file | Parameters of the command (see [Params JSON](#params-json)) |
 | `--password` | no | String (default: empty) | Password to open a password-protected PDF |
 | `--name` | no | String (PDFix account license name) | PDFix license name |
 | `--key` | no | String (PDFix account license key) | PDFix license key |
-| `--maxwords` | no | Integer (default: **100**) | How many words are considered for language detection |
-
-### `set-document-language`
-
-Uses the [Common (PDF commands)](#common-pdf-commands) arguments, plus:
-
-| Option | Required | Type / expected value | Description |
-|---|:---:|---|---|
-| `--overwrite` | no | Boolean string (default: `true`) | Overwrite already existing document language |
-
-### `set-tag-language`
-
-Uses the [Common (PDF commands)](#common-pdf-commands) arguments, plus:
-
-| Option | Required | Type / expected value | Description |
-|---|:---:|---|---|
-| `--params` | yes | Path to a `.json` file | Tag filter parameters (see [Params JSON](#params-json)) |
-| `--overwrite` | no | Boolean string (default: `false`) | Overwrite already existing language on a tag |
-| `--default-language` | no | Language code (default: document language, else `en`) | Language applied when detection is not reliable (fewer than 3 words, numbers only) |
-
-### `set-content-language`
-
-Uses the [Common (PDF commands)](#common-pdf-commands) arguments, plus:
-
-| Option | Required | Type / expected value | Description |
-|---|:---:|---|---|
-| `--params` | yes | Path to a `.json` file | Object filter parameters (see [Params JSON](#params-json)) |
-| `--overwrite` | no | Boolean string (default: `false`) | Overwrite already existing language on content |
-| `--default-language` | no | Language code (default: document language, else `en`) | Language applied when detection is not reliable (fewer than 3 words, numbers only) |
-
-
 
 ### `detect-language`
 
@@ -84,70 +54,38 @@ Uses the [Common (PDF commands)](#common-pdf-commands) arguments, plus:
 |---|:---:|---|---|
 | `--input`, `-i` | yes | Path to an existing `.txt` file | Source text file |
 | `--output`, `-o` | yes | Path for output `.txt` file | Output file containing the detected language code |
-| `--password` | no | String (default: empty) | Password to open a password-protected PDF |
-| `--maxwords` | no | Integer (default: **100**) | How many words are considered for language detection |
+| `--params` | yes | Path to a `.json` file | Parameters of the command (see [Params JSON](#params-json)) |
 
 ## Params JSON
 
-`--params` points to a JSON array of parameter objects. Each object has at least `name` and `value`; the CLI reads those fields to decide which tags or page objects to process.
+`--params` points to a JSON array of parameter objects, as PDFix Desktop writes it. Each object has at least `name` and `value`; all params of the command are required.
 
-### `set-tag-language` (`tag_names`)
+| Name | Commands | Value (PDFix Desktop default) | Description |
+|---|---|---|---|
+| `tag_names` | `set-tag-language` | ECMAScript regex of tag names, or a template `tag_update` object (`.*`) | Tags to process |
+| `object_types` | `set-content-language` | ECMAScript regex of page object types, or a template `object_update` object (`.*`) | Page objects to process |
+| `max_words` | all | Whole number, at least 1 (`100`) | How many words are considered for language detection |
+| `overwrite` | PDF commands | `true` or `false` (`true` for `set-document-language`, else `false`) | Overwrite already existing language |
+| `default_language` | `set-tag-language`, `set-content-language` | Language code; empty uses the document language, else `en` (`en`) | Language applied when detection is not reliable (fewer than 3 words, numbers only) |
 
-`tag_names` is an ECMAScript regular expression matching tag names, or a template `tag_update` object.
-
-Example (`examples/params_tag.json`) — match only `P` tags:
-
-```json
-[
-    {
-        "title": "Tags",
-        "desc": "Specify the tags using a ECMAScript regular expression or define them by template tag_update",
-        "name": "tag_names",
-        "type": "tag",
-        "value": "^P$",
-        "values": [
-            {
-                "desc": "All tags",
-                "value": ".*"
-            }
-        ]
-    }
-]
-```
-
-Use `"value": ".*"` to match all tags.
-
-### `set-content-language` (`object_types`)
-
-`object_types` is an ECMAScript regular expression matching page object types, or a template `object_update` object.
-
-Example (`examples/params_content.json`) — match only text objects:
+Example for `set-tag-language` (`examples/params_tag.json` without the Desktop-only fields) — only `P` tags:
 
 ```json
 [
-    {
-        "title": "Objects",
-        "desc": "Define the objects by the template object_update",
-        "name": "object_types",
-        "type": "object",
-        "value": "^pds_text$",
-        "values": [
-            {
-                "desc": "All page objects",
-                "value": ".*"
-            }
-        ]
-    }
+    {"name": "tag_names", "value": "^P$"},
+    {"name": "max_words", "value": "100"},
+    {"name": "overwrite", "value": false},
+    {"name": "default_language", "value": "en"}
 ]
 ```
 
-Use `"value": ".*"` to match all page objects.
+More examples: `examples/params_document.json`, `examples/params_tag_template.json` (template `tag_update`), `examples/params_content.json` (only text objects) and `examples/params_txt.json`.
 
 ## How it works
 
-- LangDetect detects the language (55 languages, main code only, for example `en`) from the first `--maxwords` words; a result needs at least 3 words and 90 % certainty.
+- LangDetect detects the language (55 languages, main code only, for example `en`) from the first `max_words` words; a result needs at least 3 words and 90 % certainty.
 - `set-document-language` sets the document language from the language found on most pages; `set-tag-language` sets the language of the selected tags; `set-content-language` sets it in the page content; `detect-language` writes the code of a TXT file into a TXT file.
-- Text too short for a reliable result gets `--default-language`; existing languages are kept unless `--overwrite`.
+- Text too short for a reliable result gets `default_language`; existing languages are kept unless `overwrite`.
 - **Checks before processing:** output extension (15) and folder (13), input (16 PDF, 14 TXT), params (11, 12), then the PDFix license and opening the PDF (password 31).
 
 ## Exit codes
@@ -182,7 +120,7 @@ Set detected language in PDF document metadata:
 ```bash
 docker run --rm -v "$(pwd)":/data -w /data pdfix/detect-language:latest \
   set-document-language --name "${LICENSE_NAME}" --key "${LICENSE_KEY}" \
-  --input /data/input.pdf --output /data/output.pdf --maxwords 100
+  --input /data/input.pdf --output /data/output.pdf --params /data/params_document.json
 ```
 
 Set detected language on PDF tags:
@@ -190,8 +128,7 @@ Set detected language on PDF tags:
 ```bash
 docker run --rm -v "$(pwd)":/data -w /data pdfix/detect-language:latest \
   set-tag-language --name "${LICENSE_NAME}" --key "${LICENSE_KEY}" \
-  --input /data/input.pdf --output /data/output.pdf --maxwords 100 \
-  --overwrite true --params /data/params_tag.json
+  --input /data/input.pdf --output /data/output.pdf --params /data/params_tag.json
 ```
 
 Set detected language on PDF page content:
@@ -199,15 +136,14 @@ Set detected language on PDF page content:
 ```bash
 docker run --rm -v "$(pwd)":/data -w /data pdfix/detect-language:latest \
   set-content-language --name "${LICENSE_NAME}" --key "${LICENSE_KEY}" \
-  --input /data/input.pdf --output /data/output.pdf --maxwords 100 \
-  --overwrite true --params /data/params_content.json
+  --input /data/input.pdf --output /data/output.pdf --params /data/params_content.json
 ```
 
 Detect language from a text file and write the language code to `output.txt`:
 
 ```bash
 docker run --rm -v "$(pwd)":/data -w /data pdfix/detect-language:latest \
-  detect-language --input /data/input.txt --output /data/output.txt --maxwords 100
+  detect-language --input /data/input.txt --output /data/output.txt --params /data/params_txt.json
 ```
 
 ## Help & support

@@ -14,7 +14,7 @@
                 "name": "pdfix/detect-language",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest set-document-language --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --maxwords \"${max_words}\" --overwrite \"${overwrite}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest set-document-language --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_pdf",
@@ -31,7 +31,9 @@
                     "type": "file_path",
                     "ext": "pdf",
                     "value": ""
-                },
+                }
+            ],
+            "params": [
                 {
                     "title": "Max Words",
                     "name": "max_words",
@@ -81,7 +83,7 @@
                 "name": "pdfix/detect-language",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest set-tag-language --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --maxwords \"${max_words}\" --overwrite \"${overwrite}\" --default-language \"${default_language}\" --params \"${params}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest set-tag-language --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_pdf",
@@ -98,6 +100,21 @@
                     "type": "file_path",
                     "ext": "pdf",
                     "value": ""
+                }
+            ],
+            "params": [
+                {
+                    "title": "Tags",
+                    "desc": "Specify the tags using a ECMAScript regular expression or define them by template tag_update",
+                    "name": "tag_names",
+                    "type": "tag",
+                    "value": ".*",
+                    "values": [
+                        {
+                            "desc": "All tags",
+                            "value": ".*"
+                        }
+                    ]
                 },
                 {
                     "title": "Max Words",
@@ -119,21 +136,6 @@
                     "desc": "Language for texts where detection is not reliable (short text, numbers only). Empty uses the document language, or en if the document has none",
                     "type": "string",
                     "value": "en"
-                }
-            ],
-            "params": [
-                {
-                    "title": "Tags",
-                    "desc": "Specify the tags using a ECMAScript regular expression or define them by template tag_update",
-                    "name": "tag_names",
-                    "type": "tag",
-                    "value": ".*",
-                    "values": [
-                        {
-                            "desc": "All tags",
-                            "value": ".*"
-                        }
-                    ]
                 }
             ],
             "errors": {
@@ -170,7 +172,7 @@
                 "name": "pdfix/detect-language",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest set-content-language --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --maxwords \"${max_words}\" --overwrite \"${overwrite}\" --default-language \"${default_language}\" --params \"${params}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest set-content-language --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_pdf",
@@ -187,6 +189,21 @@
                     "type": "file_path",
                     "ext": "pdf",
                     "value": ""
+                }
+            ],
+            "params": [
+                {
+                    "title": "Objects",
+                    "desc": "Define the objects by the template object_update",
+                    "name": "object_types",
+                    "type": "object",
+                    "value": ".*",
+                    "values": [
+                        {
+                            "desc": "All page objects",
+                            "value": ".*"
+                        }
+                    ]
                 },
                 {
                     "title": "Max Words",
@@ -208,21 +225,6 @@
                     "desc": "Language for texts where detection is not reliable (short text, numbers only). Empty uses the document language, or en if the document has none",
                     "type": "string",
                     "value": "en"
-                }
-            ],
-            "params": [
-                {
-                    "title": "Objects",
-                    "desc": "Define the objects by the template object_update",
-                    "name": "object_types",
-                    "type": "object",
-                    "value": ".*",
-                    "values": [
-                        {
-                            "desc": "All page objects",
-                            "value": ".*"
-                        }
-                    ]
                 }
             ],
             "errors": {
@@ -260,7 +262,7 @@
                 "name": "pdfix/detect-language",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest detect-language -i \"/data/${input_txt}\" -o \"/data/${output_txt}\" --maxwords \"${max_words}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/detect-language:latest detect-language -i \"/data/${input_txt}\" -o \"/data/${output_txt}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_txt",
@@ -279,19 +281,21 @@
                     "value": ""
                 },
                 {
-                    "title": "Max Words",
-                    "name": "max_words",
-                    "desc": "How many words are considered for language detection",
-                    "type": "int",
-                    "value": "100"
-                },
-                {
                     "title": "Overwrite",
                     "name": "overwrite",
                     "desc": "Replace the language if it exists",
                     "flags": 128,
                     "type": "bool",
                     "value": false
+                }
+            ],
+            "params": [
+                {
+                    "title": "Max Words",
+                    "name": "max_words",
+                    "desc": "How many words are considered for language detection",
+                    "type": "int",
+                    "value": "100"
                 }
             ],
             "errors": {

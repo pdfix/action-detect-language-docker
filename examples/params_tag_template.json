@@ -4,8 +4,7 @@
         "desc": "Specify the tags using a ECMAScript regular expression or define them by template tag_update",
         "name": "tag_names",
         "type": "tag",
-        "value":
-        {
+        "value": {
             "template": {
                 "tag_update": [
                     {
@@ -30,5 +29,17 @@
                 ]
             }
         }
+    },
+    {
+        "name": "max_words",
+        "value": "100"
+    },
+    {
+        "name": "overwrite",
+        "value": false
+    },
+    {
+        "name": "default_language",
+        "value": "en"
     }
 ]

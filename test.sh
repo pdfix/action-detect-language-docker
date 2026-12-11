@@ -55,7 +55,7 @@ else
 fi
 
 info "Test #03: Run language detection to set pdf metadata"
-docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE set-document-language -i examples/air_quality.pdf -o $TEMPORARY_DIRECTORY/air_quality.pdf > /dev/null
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE set-document-language -i examples/air_quality.pdf -o $TEMPORARY_DIRECTORY/air_quality.pdf --params examples/params_document.json > /dev/null
 if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/air_quality.pdf" ]; then
     success "passed"
 else
@@ -82,7 +82,7 @@ else
 fi
 
 info "Test #06: Run language detection txt to txt"
-docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE detect-language -i examples/language_identification_wikipedia.txt -o $TEMPORARY_DIRECTORY/language_identification_wikipedia_lang.txt > /dev/null
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE detect-language -i examples/language_identification_wikipedia.txt -o $TEMPORARY_DIRECTORY/language_identification_wikipedia_lang.txt --params examples/params_txt.json > /dev/null
 if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/language_identification_wikipedia_lang.txt" ]; then
     success "passed"
 else

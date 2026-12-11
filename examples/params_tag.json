@@ -11,5 +11,17 @@
                 "value": ".*"
             }
         ]
+    },
+    {
+        "name": "max_words",
+        "value": "100"
+    },
+    {
+        "name": "overwrite",
+        "value": false
+    },
+    {
+        "name": "default_language",
+        "value": "en"
     }
 ]
